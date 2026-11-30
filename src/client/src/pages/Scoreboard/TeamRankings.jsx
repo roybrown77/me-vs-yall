@@ -1,9 +1,14 @@
+import { useMemo } from "react";
 import PropTypes from "prop-types";
 
 import {
   attachRankMovement,
   buildTeamRankings,
 } from "./rankings";
+import {
+  PLAYOFF_RACE_EMOJI,
+  buildPlayoffRaceStatusByTeamId,
+} from "./playoffSeeds";
 
 const movementLabel = (entry) => {
   if (entry.movement === "up") {
@@ -26,10 +31,27 @@ const TeamRankings = ({
   leagueId,
   seasonGamesCurrent = [],
   seasonGamesPrevious = [],
+  seasonGames = [],
+  liveGames = [],
+  weeks = [],
   teams = [],
   usesPriorPlayoffs = false,
   rankingsAvailable = true,
+  showPlayoffRaceEmoji = false,
 }) => {
+  const playoffRace = useMemo(() => {
+    if (!showPlayoffRaceEmoji || !rankingsAvailable) {
+      return { hasResults: false, statusByTeamId: {} };
+    }
+
+    return buildPlayoffRaceStatusByTeamId({
+      teams,
+      seasonGames,
+      liveGames,
+      weeks,
+    });
+  }, [liveGames, rankingsAvailable, seasonGames, showPlayoffRaceEmoji, teams, weeks]);
+
   if (!rankingsAvailable) {
     return (
       <div style={styles.note}>
@@ -69,6 +91,25 @@ const TeamRankings = ({
           ? " Week 1 also folds in last season's playoff games; every later week uses this season only."
           : " All games in the table use the current season (regular season and playoffs)."}
       </p>
+      {showPlayoffRaceEmoji && playoffRace.hasResults ? (
+        <ul style={styles.playoffRaceKey} aria-label="Playoff race emoji key">
+          <li style={styles.playoffRaceKeyItem}>
+            <span title="Projected top seven in the conference">
+              {PLAYOFF_RACE_EMOJI.playoffs} In the playoffs
+            </span>
+          </li>
+          <li style={styles.playoffRaceKeyItem}>
+            <span title="Still within reach of the 7 seed">
+              {PLAYOFF_RACE_EMOJI.hunt} In the hunt
+            </span>
+          </li>
+          <li style={styles.playoffRaceKeyItem}>
+            <span title="Outside the playoff race">
+              {PLAYOFF_RACE_EMOJI.fishing} Gone fishing
+            </span>
+          </li>
+        </ul>
+      ) : null}
       <div style={styles.tableWrap}>
         <table style={styles.table}>
           <thead>
@@ -83,13 +124,24 @@ const TeamRankings = ({
           <tbody>
             {rankings.map((entry) => {
               const move = movementLabel(entry);
+              const raceStatus = playoffRace.statusByTeamId[String(entry.teamId)];
+              const raceEmoji = raceStatus
+                ? PLAYOFF_RACE_EMOJI[raceStatus]
+                : null;
               return (
                 <tr key={entry.teamId} style={styles.row}>
                   <td style={styles.td}>{entry.rank}</td>
                   <td style={{ ...styles.td, color: move.color, fontWeight: 700 }}>
                     <span title={move.title}>{move.symbol}</span>
                   </td>
-                  <td style={styles.tdLeft}>{entry.shortLocation}</td>
+                  <td style={styles.tdLeft}>
+                    {raceEmoji ? (
+                      <span className="team-rankings-race-emoji" aria-hidden="true">
+                        {raceEmoji}{" "}
+                      </span>
+                    ) : null}
+                    {entry.shortLocation}
+                  </td>
                   <td style={styles.td}>
                     {entry.wins}-{entry.losses}
                     {entry.ties > 0 ? `-${entry.ties}` : ""}
@@ -122,6 +174,21 @@ const styles = {
     fontWeight: 600,
     lineHeight: 1.45,
     textAlign: "center",
+  },
+  playoffRaceKey: {
+    listStyle: "none",
+    margin: "0 auto 0.75rem",
+    padding: "0 0.5rem",
+    maxWidth: "44rem",
+    color: "#334155",
+    fontFamily: "'Courier New', Courier, monospace",
+    fontSize: "0.78rem",
+    fontWeight: 600,
+    lineHeight: 1.45,
+    textAlign: "left",
+  },
+  playoffRaceKeyItem: {
+    marginBottom: "0.3rem",
   },
   tableWrap: {
     overflowX: "auto",
@@ -164,9 +231,13 @@ TeamRankings.propTypes = {
   leagueId: PropTypes.string,
   seasonGamesCurrent: PropTypes.array,
   seasonGamesPrevious: PropTypes.array,
+  seasonGames: PropTypes.array,
+  liveGames: PropTypes.array,
+  weeks: PropTypes.array,
   teams: PropTypes.array,
   usesPriorPlayoffs: PropTypes.bool,
   rankingsAvailable: PropTypes.bool,
+  showPlayoffRaceEmoji: PropTypes.bool,
 };
 
 export default TeamRankings;

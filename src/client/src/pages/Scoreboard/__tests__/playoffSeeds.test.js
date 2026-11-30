@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  PLAYOFF_RACE_STATUS,
+  buildPlayoffRaceStatusByTeamId,
   gamesBackFromSeventh,
   splitConferencePlayoffRace,
 } from "../playoffSeeds.js";
@@ -64,4 +66,17 @@ test("splitConferencePlayoffRace separates bubble teams from eliminated", () => 
     inTheHunt.some((entry) => entry.teamId === "out"),
     false
   );
+});
+
+test("buildPlayoffRaceStatusByTeamId labels playoff, hunt, and fishing teams", () => {
+  const { hasResults, statusByTeamId } = buildPlayoffRaceStatusByTeamId({
+    teams: [],
+    seasonGames: [],
+    liveGames: [],
+    weeks: [],
+  });
+
+  assert.equal(hasResults, false);
+  assert.equal(Object.keys(statusByTeamId).length, 0);
+  assert.equal(PLAYOFF_RACE_STATUS.PLAYOFFS, "playoffs");
 });

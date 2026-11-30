@@ -449,3 +449,48 @@ export const buildPlayoffBracket = ({
       .filter(Boolean),
   };
 };
+
+export const PLAYOFF_RACE_STATUS = {
+  PLAYOFFS: "playoffs",
+  HUNT: "hunt",
+  FISHING: "fishing",
+};
+
+export const PLAYOFF_RACE_EMOJI = {
+  [PLAYOFF_RACE_STATUS.PLAYOFFS]: "🤩",
+  [PLAYOFF_RACE_STATUS.HUNT]: "🦌",
+  [PLAYOFF_RACE_STATUS.FISHING]: "🎣",
+};
+
+export const buildPlayoffRaceStatusByTeamId = ({
+  teams = [],
+  seasonGames = [],
+  liveGames = [],
+  weeks = [],
+} = {}) => {
+  const bracket = buildPlayoffBracket({
+    teams,
+    seasonGames,
+    liveGames,
+    weeks,
+  });
+
+  const statusByTeamId = Object.create(null);
+
+  bracket.conferences.forEach((conference) => {
+    conference.seeds?.forEach((team) => {
+      statusByTeamId[String(team.teamId)] = PLAYOFF_RACE_STATUS.PLAYOFFS;
+    });
+    conference.inTheHunt?.forEach((team) => {
+      statusByTeamId[String(team.teamId)] = PLAYOFF_RACE_STATUS.HUNT;
+    });
+    conference.goneFishing?.forEach((team) => {
+      statusByTeamId[String(team.teamId)] = PLAYOFF_RACE_STATUS.FISHING;
+    });
+  });
+
+  return {
+    hasResults: bracket.hasResults,
+    statusByTeamId,
+  };
+};

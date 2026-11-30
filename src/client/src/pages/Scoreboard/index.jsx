@@ -1562,6 +1562,10 @@ const Scoreboard = () => {
                       usesPriorPlayoffs={rankingSnapshots.usesPriorPlayoffs}
                       rankingsAvailable={rankingSnapshots.rankingsAvailable}
                       teams={teams}
+                      seasonGames={seasonGames}
+                      liveGames={games}
+                      weeks={weeks}
+                      showPlayoffRaceEmoji={isNflLeague && rankingsAvailable}
                     />
                     </>
                   )}
