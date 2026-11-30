@@ -124,6 +124,29 @@
   letter-spacing: 0.04em;
 }
 
+.playoff-race-list {
+  margin-bottom: 0.65rem;
+  background: #fff;
+  border: 1px solid #111;
+}
+
+.playoff-race-list .playoff-team + .playoff-team {
+  border-top: 1px solid #e2e8f0;
+}
+
+.playoff-race-list--fishing .playoff-team-meta {
+  color: #94a3b8;
+}
+
+.playoff-race-empty {
+  margin: 0 0 0.75rem;
+  padding: 0.4rem 0.5rem;
+  color: #64748b;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+}
+
 @media (min-width: 800px) {
   .playoff-conferences {
     grid-template-columns: 1fr 1fr;

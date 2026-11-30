@@ -255,6 +255,68 @@ const toSeed = (team, seed) => ({
   recordLabel: formatRecord(team),
 });
 
+export const gamesBackFromSeventh = (team, seventh) => {
+  if (!team || !seventh) {
+    return null;
+  }
+
+  const gamesBack =
+    (seventh.wins - team.wins + (team.losses - seventh.losses)) / 2;
+
+  return Math.max(0, Math.round(gamesBack * 10) / 10);
+};
+
+export const countRemainingRegularSeasonWeeks = (
+  weeks = [],
+  nowMs = Date.now()
+) =>
+  regularSeasonWeeks(weeks).filter(
+    (week) => new Date(week.endDateTime).getTime() >= nowMs
+  ).length;
+
+const formatRaceRecordLabel = (team, gamesBack) => {
+  const base = formatRecord(team);
+  if (gamesBack == null || !Number.isFinite(gamesBack)) {
+    return base;
+  }
+  const gbLabel = Number.isInteger(gamesBack)
+    ? String(gamesBack)
+    : gamesBack.toFixed(1);
+  return `${base} · ${gbLabel} GB`;
+};
+
+export const splitConferencePlayoffRace = ({
+  conferenceTeams = [],
+  seededTeams = [],
+  remainingWeeks = 0,
+}) => {
+  const playoffIds = new Set(seededTeams.map((team) => team.teamId));
+  const seventh = seededTeams.find((team) => team.seed === 7) || null;
+  const outsiders = sortTeams(
+    conferenceTeams.filter((team) => !playoffIds.has(team.teamId)),
+    { useDivisionRecord: false }
+  );
+
+  const inTheHunt = [];
+  const goneFishing = [];
+
+  outsiders.forEach((team) => {
+    const gamesBack = gamesBackFromSeventh(team, seventh);
+    const row = {
+      ...toSeed(team, null),
+      recordLabel: formatRaceRecordLabel(team, gamesBack),
+    };
+
+    if (seventh && gamesBack != null && gamesBack <= remainingWeeks) {
+      inTheHunt.push(row);
+    } else {
+      goneFishing.push(row);
+    }
+  });
+
+  return { inTheHunt, goneFishing };
+};
+
 const seedConference = (teams, conference) => {
   const winners = DIVISIONS.map((division) => {
     const group = teams.filter((team) => team.division === division);
@@ -275,12 +337,15 @@ const seedConference = (teams, conference) => {
 
   return {
     conference,
+    seeds,
     bye: bySeed[1] || null,
     wildCard: [
       { higher: bySeed[2], lower: bySeed[7] },
       { higher: bySeed[3], lower: bySeed[6] },
       { higher: bySeed[4], lower: bySeed[5] },
     ].filter((game) => game.higher && game.lower),
+    inTheHunt: [],
+    goneFishing: [],
   };
 };
 
@@ -355,16 +420,32 @@ export const buildPlayoffBracket = ({
   const hasResults = records.some(
     (team) => team.wins + team.losses + team.ties > 0
   );
+  const remainingWeeks = countRemainingRegularSeasonWeeks(weeks);
 
   return {
     hasResults,
     conferences: ["AFC", "NFC"]
-      .map((conference) =>
-        seedConference(
-          records.filter((team) => team.conference === conference),
-          conference
-        )
-      )
-      .filter((conference) => conference.bye),
+      .map((conference) => {
+        const conferenceTeams = records.filter(
+          (team) => team.conference === conference
+        );
+        const bracket = seedConference(conferenceTeams, conference);
+        if (!bracket.bye) {
+          return null;
+        }
+
+        const { inTheHunt, goneFishing } = splitConferencePlayoffRace({
+          conferenceTeams,
+          seededTeams: bracket.seeds,
+          remainingWeeks,
+        });
+
+        return {
+          ...bracket,
+          inTheHunt,
+          goneFishing,
+        };
+      })
+      .filter(Boolean),
   };
 };

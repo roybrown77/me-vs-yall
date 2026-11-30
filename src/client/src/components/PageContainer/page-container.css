@@ -3,6 +3,7 @@
   position: relative;
   overflow-x: hidden;
   overflow-x: clip;
+  padding-bottom: 10px;
 }
 
 @media screen and (min-width: 800px) {

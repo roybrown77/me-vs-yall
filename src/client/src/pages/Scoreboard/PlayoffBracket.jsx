@@ -28,9 +28,13 @@ TeamNameBlock.propTypes = {
   team: PropTypes.shape(teamShape).isRequired,
 };
 
-const TeamRow = ({ team }) => (
+const TeamRow = ({ team, showSeed = true }) => (
   <div className="playoff-team" style={{ borderLeftColor: team.color }}>
-    <span className="playoff-seed">{team.seed}</span>
+    {showSeed && team.seed ? (
+      <span className="playoff-seed">{team.seed}</span>
+    ) : (
+      <span className="playoff-seed" aria-hidden="true" />
+    )}
     <span>
       <TeamNameBlock team={team} />
     </span>
@@ -78,6 +82,7 @@ MatchRow.propTypes = {
 
 TeamRow.propTypes = {
   team: PropTypes.shape(teamShape).isRequired,
+  showSeed: PropTypes.bool,
 };
 
 const PlayoffBracket = ({
@@ -124,6 +129,26 @@ const PlayoffBracket = ({
                 lower={game.lower}
               />
             ))}
+            <div className="playoff-round-label">In the hunt</div>
+            {conference.inTheHunt?.length ? (
+              <div className="playoff-race-list">
+                {conference.inTheHunt.map((team) => (
+                  <TeamRow key={team.teamId} showSeed={false} team={team} />
+                ))}
+              </div>
+            ) : (
+              <p className="playoff-race-empty">Nobody on the bubble right now.</p>
+            )}
+            <div className="playoff-round-label">Gone fishing</div>
+            {conference.goneFishing?.length ? (
+              <div className="playoff-race-list playoff-race-list--fishing">
+                {conference.goneFishing.map((team) => (
+                  <TeamRow key={team.teamId} showSeed={false} team={team} />
+                ))}
+              </div>
+            ) : (
+              <p className="playoff-race-empty">Everyone&apos;s still in it.</p>
+            )}
           </section>
         ))}
       </div>
