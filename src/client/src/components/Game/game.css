@@ -1,5 +1,20 @@
 /* --- game --- */
 
+@keyframes game-pick-selection-blink {
+  0%,
+  100% {
+    --game-pick-border-blink: #3772fa;
+  }
+  50% {
+    --game-pick-border-blink: #9dbaff;
+  }
+}
+
+.game-pick-cell--saving {
+  --game-pick-border-blink: #3772fa;
+  animation: game-pick-selection-blink 0.55s ease-in-out infinite;
+}
+
 .game-field-picker-row,
 .game-field-picker-skeleton {
   display: flex;

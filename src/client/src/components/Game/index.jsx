@@ -524,11 +524,15 @@ const Game = (props) => {
     gameSlug,
     isAuthenticated,
     disableTie,
+    pickUpdate = null,
     updatingPick,
     slimMode = false,
     fieldPickers,
     picksDataLoading = false,
   } = props;
+
+  const pickSaving = pickUpdate?.gameId === game._id;
+  const pendingPickId = pickSaving ? pickUpdate.pickId : null;
 
   const showPickSkeleton = isAuthenticated && picksDataLoading;
   const showFieldPickerSkeleton =
@@ -622,6 +626,18 @@ const Game = (props) => {
       >
         <Grid key={game._id + "-gridlist"} container style={styles.root}>
           {game.competitors.map((competitor, competitorIndex) => {
+            const isTiePickSaving =
+              pickSaving && String(pendingPickId) === String(TIE_PICK_ID);
+            const isSavingThisSide =
+              pickSaving &&
+              pendingPickId &&
+              (isTiePickSaving ||
+                (pendingPickId !== TIE_PICK_ID &&
+                  String(competitor._id) === String(pendingPickId)));
+            const showSelectedBorder = pickSaving
+              ? isSavingThisSide
+              : competitor.selected;
+
             const pickColumn = showPickSkeleton ? (
               <Skeleton
                 animation="pulse"
@@ -648,14 +664,16 @@ const Game = (props) => {
                   ? undefined
                   : () => handleMakePick(game, competitor._id, competitorIndex)
               }
-              className={updatingPick ? "fast-flash" : ""}
+              className={isSavingThisSide ? "game-pick-cell--saving" : ""}
               style={{
                 width: "50%",
                 minWidth: 0,
                 border: showPickSkeleton
                   ? `1.75rem dashed #E7E7E7`
-                  : competitor.selected
-                  ? `1.75rem dashed #3772FA`
+                  : showSelectedBorder
+                  ? isSavingThisSide
+                    ? "1.75rem dashed var(--game-pick-border-blink, #3772FA)"
+                    : "1.75rem dashed #3772FA"
                   : `1.75rem dashed #E7E7E7`,
                 padding: slimMode ? "4px" : "10px",
                 cursor: showPickSkeleton ? "default" : "pointer",
@@ -1173,6 +1191,10 @@ Game.propTypes = {
   disableTie: PropTypes.bool,
   handleMakePick: PropTypes.func,
   handleUpdateGame: PropTypes.func,
+  pickUpdate: PropTypes.shape({
+    gameId: PropTypes.string,
+    pickId: PropTypes.string,
+  }),
   updatingPick: PropTypes.bool,
   picksDataLoading: PropTypes.bool,
 };

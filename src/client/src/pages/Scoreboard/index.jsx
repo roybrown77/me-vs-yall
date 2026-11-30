@@ -139,7 +139,8 @@ const Scoreboard = () => {
   const [pickUsers, setPickUsers] = useState([]);
   const [teams, setTeams] = useState([]);
   const [userId, setUserId] = useState(null);
-  const [updatingPick, setUpdatingPick] = useState(false);
+  const [pickUpdate, setPickUpdate] = useState(null);
+  const updatingPick = Boolean(pickUpdate);
   const [isShareClicked] = useState(false);
   const [isSpreadModeAlertOpen] = useState(false);
   const loadRequestIdRef = useRef(0);
@@ -1244,7 +1245,7 @@ const Scoreboard = () => {
       const pickFound = picks.find((x) => x.gameId === pick.gameId);
 
       const upsertPick = async (id, pick) => {
-        setUpdatingPick(true);
+        setPickUpdate({ gameId: pick.gameId, pickId: pick.pickId });
 
         const pickParams = {
           gameId: pick.gameId,
@@ -1253,35 +1254,38 @@ const Scoreboard = () => {
           guessedHomeScore: pick.guessedHomeScore,
         };
 
-        await callApi({
-          method: id ? "PUT" : "POST",
-          endpoint: id
-            ? `/api/pickmanagement/picks/${encodeURIComponent(id)}`
-            : "/api/pickmanagement/picks",
-          body: pickParams,
-        });
+        try {
+          await callApi({
+            method: id ? "PUT" : "POST",
+            endpoint: id
+              ? `/api/pickmanagement/picks/${encodeURIComponent(id)}`
+              : "/api/pickmanagement/picks",
+            body: pickParams,
+          });
 
-        const user = getUser();
-        const userId = get(user, "sub");
+          const user = getUser();
+          const userId = get(user, "sub");
 
-        const query = {
-          userId,
-          leagueId,
-          year,
-          weekId,
-          beginDateTime,
-          endDateTime,
-        };
+          const query = {
+            userId,
+            leagueId,
+            year,
+            weekId,
+            beginDateTime,
+            endDateTime,
+          };
 
-        const picks = await callApi({
-          method: "GET",
-          endpoint: `/api/pickmanagement/picks?${queryString.stringify(
-            query
-          )}`,
-        });
+          const picks = await callApi({
+            method: "GET",
+            endpoint: `/api/pickmanagement/picks?${queryString.stringify(
+              query
+            )}`,
+          });
 
-        setPicks(picks || []);
-        setUpdatingPick(false);
+          setPicks(picks || []);
+        } finally {
+          setPickUpdate(null);
+        }
       };
 
       upsertPick(pickFound?._id, pick);
@@ -1482,6 +1486,7 @@ const Scoreboard = () => {
                         isAuthenticated={isAuthenticated}
                         userId={userId}
                         disableTie={disableTie}
+                        pickUpdate={pickUpdate}
                         updatingPick={updatingPick}
                         slimMode={slimMode}
                         picksDataLoading={picksDataLoading}
