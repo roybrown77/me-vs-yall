@@ -767,12 +767,14 @@ router.get('/standings', async function (req, res) {
   }
 
   try {
-    const { buildStandingsPayload } = require('./standings/standingsService');
-    const payload = await buildStandingsPayload({
+    const bypassCache = get(req, 'query.bypassCache') === 'true';
+    const { getCachedStandingsPayload } = require('./standings/standingsCache');
+    const payload = await getCachedStandingsPayload({
       leagueId,
       year,
       weekId,
       endDateTime,
+      bypassCache,
     });
     res.status(200).send(payload);
   } catch (error) {
