@@ -12,19 +12,15 @@ import Box from "@mui/material/Box";
 import RemainingGamesNotifier from "./RemainingGamesNotifier";
 import { StandingsTabLoader } from "./ScoreboardTabLoading.jsx";
 import StandingsRefreshNotice from "./StandingsRefreshNotice.jsx";
+import StandingsNetworkNotice from "./StandingsNetworkNotice.jsx";
 import TeamRankings from "./TeamRankings";
 import PlayoffBracket from "./PlayoffBracket.jsx";
 import TabPanel from "../../components/TabPanel";
 import {
   areRankingsAvailableForSelection,
   isLatestLeagueYear,
-  getEarliestPlayoffWeekBegin,
-  getLatestPlayoffWeekEnd,
-  getRankingsSeasonBeginDateTime,
-  isFirstRegularSeasonWeek,
-  resolveRankingSnapshots,
 } from "./rankings";
-import { fetchGameWeeks } from "../../utilities/gameWeeks";
+import { buildPlayoffRaceStatusByTeamId } from "./playoffSeeds";
 import {
   applyRankingsCachePayload,
   buildRankingsCacheKey,
@@ -159,8 +155,18 @@ const Scoreboard = () => {
   const [rankingsLoading, setRankingsLoading] = useState(false);
   const [rankingsSeasonSettled, setRankingsSeasonSettled] = useState(false);
   const [seasonGames, setSeasonGames] = useState([]);
-  const [priorYearGames, setPriorYearGames] = useState([]);
-  const [priorYearWeeks, setPriorYearWeeks] = useState([]);
+  const emptyStandingsData = useMemo(
+    () => ({
+      rankings: [],
+      usesPriorPlayoffs: false,
+      rankingsAvailable: false,
+      playoffBracket: { hasResults: false, conferences: [] },
+      playoffRace: { hasResults: false, statusByTeamId: {} },
+      recordIntegrity: { networkIssue: false, minExpectedGames: 0 },
+    }),
+    []
+  );
+  const [standingsData, setStandingsData] = useState(emptyStandingsData);
   const [scoreboardTabIndex, setScoreboardTabIndex] = useState(0);
 
   const { slimMode, enableSlimMode, disableSlimMode } = useSlimUx();
@@ -606,7 +612,8 @@ const Scoreboard = () => {
     rankingsInFlightPromiseRef.current = null;
     rankingsFetchKeyRef.current = null;
     setRankingsSeasonSettled(false);
-  }, [leagueId, weekId, year]);
+    setStandingsData(emptyStandingsData);
+  }, [emptyStandingsData, leagueId, weekId, year]);
 
   usePollWhileGamesInProgress({ games, onPoll: poll, intervalMs: 10000 });
 
@@ -629,29 +636,33 @@ const Scoreboard = () => {
     }
   }, [dataLoading, enableSlimMode, games, isAuthenticated, picks, picksDataLoading]);
 
-  const rankingSnapshots = useMemo(
-    () =>
-      resolveRankingSnapshots({
-        currentYear: year,
-        currentWeek,
-        leagueId,
-        weeks,
-        seasonGames,
-        priorYearGames,
-        priorYearWeeks,
-        endDateTime,
-      }),
-    [
-      currentWeek,
-      endDateTime,
-      leagueId,
-      priorYearGames,
-      priorYearWeeks,
+  const livePlayoffRace = useMemo(() => {
+    if (!isNflLeague || !standingsData.rankingsAvailable) {
+      return standingsData.playoffRace;
+    }
+
+    const hasLiveScores = games?.some(
+      (game) => game?._id && hasGameStarted(game.startDateTime)
+    );
+    if (!hasLiveScores) {
+      return standingsData.playoffRace;
+    }
+
+    return buildPlayoffRaceStatusByTeamId({
+      teams,
       seasonGames,
+      liveGames: games,
       weeks,
-      year,
-    ]
-  );
+    });
+  }, [
+    games,
+    isNflLeague,
+    seasonGames,
+    standingsData.playoffRace,
+    standingsData.rankingsAvailable,
+    teams,
+    weeks,
+  ]);
 
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);
@@ -718,11 +729,27 @@ const Scoreboard = () => {
     weeks.length,
   ]);
 
-  const applyRankingsState = useCallback((payload) => {
-    setSeasonGames(payload.seasonGames || []);
-    setPriorYearWeeks(payload.priorYearWeeks || []);
-    setPriorYearGames(payload.priorYearGames || []);
-  }, []);
+  const applyStandingsPayload = useCallback(
+    (payload) => {
+      setSeasonGames(payload.seasonGames || []);
+      setStandingsData({
+        rankings: payload.rankings || [],
+        usesPriorPlayoffs: Boolean(payload.usesPriorPlayoffs),
+        rankingsAvailable: Boolean(payload.rankingsAvailable),
+        playoffBracket:
+          payload.playoffBracket || emptyStandingsData.playoffBracket,
+        playoffRace: payload.playoffRace || emptyStandingsData.playoffRace,
+        recordIntegrity:
+          payload.recordIntegrity || emptyStandingsData.recordIntegrity,
+      });
+
+      if (payload.teams?.length && leagueId) {
+        teamsByLeagueRef.current[String(leagueId)] = payload.teams;
+        setTeams((previous) => (previous.length ? previous : payload.teams));
+      }
+    },
+    [emptyStandingsData, leagueId]
+  );
 
   const hydrateRankingsFromCache = useCallback(
     (cacheKey, isGameDay = false) => {
@@ -731,10 +758,10 @@ const Scoreboard = () => {
         return false;
       }
 
-      applyRankingsCachePayload(cached, applyRankingsState);
+      applyRankingsCachePayload(cached, applyStandingsPayload);
       return true;
     },
-    [applyRankingsState]
+    [applyStandingsPayload]
   );
 
   const loadRankingsData = useCallback(async ({
@@ -768,8 +795,7 @@ const Scoreboard = () => {
 
     if (!isLatestLeagueYear(leagueId, year)) {
       setSeasonGames([]);
-      setPriorYearWeeks([]);
-      setPriorYearGames([]);
+      setStandingsData(emptyStandingsData);
       setRankingsSeasonSettled(true);
       if (showLoader) {
         setRankingsLoading(false);
@@ -809,67 +835,16 @@ const Scoreboard = () => {
 
     const run = async () => {
       try {
-        const seasonBeginDateTime =
-          getRankingsSeasonBeginDateTime(weeks) ?? "-1";
-
-        const query = {
-          leagueId,
-          year,
-          beginDateTime: seasonBeginDateTime,
-          endDateTime,
-          forRankings: true,
-        };
-
-        const priorYear = Number(year) - 1;
-        const leagueYears =
-          leagues.find((league) => String(league.id) === String(leagueId))
-            ?.years || [];
-        const shouldLoadPriorSeason =
-          isFirstRegularSeasonWeek(currentWeek, weeks) &&
-          leagueYears.some((leagueYear) => Number(leagueYear) === priorYear);
-
-        const gamesPromise = callApi({
+        const payload = await callApi({
           method: "GET",
-          endpoint: `/api/gamemanagement/games?${queryString.stringify(query)}`,
+          endpoint: `/api/gamemanagement/standings?${queryString.stringify({
+            leagueId,
+            year,
+            weekId,
+            endDateTime,
+          })}`,
           signal: controller.signal,
         });
-
-        let fetchedPriorWeeks = [];
-        let fetchedPriorGames = [];
-
-        if (shouldLoadPriorSeason) {
-          fetchedPriorWeeks =
-            (await fetchGameWeeks({
-              leagueId,
-              year: priorYear,
-              signal: controller.signal,
-              skipEntireWeek: true,
-            })) || [];
-
-          const priorPlayoffBeginDateTime = getEarliestPlayoffWeekBegin(
-            fetchedPriorWeeks
-          );
-          const priorPlayoffEndDateTime = getLatestPlayoffWeekEnd(
-            fetchedPriorWeeks
-          );
-
-          if (priorPlayoffBeginDateTime && priorPlayoffEndDateTime) {
-            fetchedPriorGames =
-              (await callApi({
-                method: "GET",
-                endpoint: `/api/gamemanagement/games?${queryString.stringify({
-                  leagueId,
-                  year: priorYear,
-                  beginDateTime: priorPlayoffBeginDateTime,
-                  endDateTime: priorPlayoffEndDateTime,
-                  forRankings: true,
-                })}`,
-                signal: controller.signal,
-              })) || [];
-          }
-        }
-
-        const games = await gamesPromise;
 
         if (
           controller.signal.aborted ||
@@ -878,23 +853,16 @@ const Scoreboard = () => {
           return;
         }
 
-        const payload = {
-          seasonGames: games || [],
-          priorYearWeeks: fetchedPriorWeeks,
-          priorYearGames: fetchedPriorGames,
-        };
-
-        applyRankingsState(payload);
+        applyStandingsPayload(payload);
         writeRankingsCache(cacheKey, payload, {
-          isGameDay: isRankingsGameDay(games),
+          isGameDay: isRankingsGameDay(payload?.seasonGames),
         });
         setRankingsSeasonSettled(true);
       } catch (error) {
         if (!controller.signal.aborted) {
-          console.error("Failed to load ranking games", error);
+          console.error("Failed to load standings", error);
           setSeasonGames([]);
-          setPriorYearWeeks([]);
-          setPriorYearGames([]);
+          setStandingsData(emptyStandingsData);
           setRankingsSeasonSettled(true);
         }
       } finally {
@@ -912,8 +880,9 @@ const Scoreboard = () => {
     rankingsInFlightPromiseRef.current = promise;
     await promise;
   }, [
-    applyRankingsState,
+    applyStandingsPayload,
     currentWeek,
+    emptyStandingsData,
     endDateTime,
     hydrateRankingsFromCache,
     leagueId,
@@ -961,9 +930,8 @@ const Scoreboard = () => {
           writeRankingsCache(
             buildRankingsCacheKey(leagueId, year, weekId),
             {
+              ...standingsData,
               seasonGames: merged,
-              priorYearWeeks,
-              priorYearGames,
             },
             { isGameDay: isRankingsGameDay(games) }
           );
@@ -978,9 +946,8 @@ const Scoreboard = () => {
     buildRankingsRefreshSignature,
     games,
     leagueId,
-    priorYearGames,
-    priorYearWeeks,
     rankingsAvailable,
+    standingsData,
     weekId,
     year,
   ]);
@@ -1009,8 +976,7 @@ const Scoreboard = () => {
 
     if (!isLatestLeagueYear(leagueId, year)) {
       setSeasonGames([]);
-      setPriorYearWeeks([]);
-      setPriorYearGames([]);
+      setStandingsData(emptyStandingsData);
       setRankingsLoading(false);
       rankingsFetchKeyRef.current = null;
       return;
@@ -1112,21 +1078,6 @@ const Scoreboard = () => {
     rankingsFetchKeyRef.current = fetchKey;
     loadRankingsData({ showLoader: false });
 
-    const cachedTeams = teamsByLeagueRef.current[String(leagueId)];
-    if (!cachedTeams?.length && leagueId) {
-      void callApi({
-        method: "GET",
-        endpoint: `/api/gamemanagement/teams?leagueId=${leagueId}`,
-      })
-        .then((nextTeams) => {
-          if (!nextTeams?.length) {
-            return;
-          }
-          teamsByLeagueRef.current[String(leagueId)] = nextTeams;
-          setTeams(nextTeams);
-        })
-        .catch(() => {});
-    }
   }, [
     currentWeek,
     endDateTime,
@@ -1230,7 +1181,8 @@ const Scoreboard = () => {
   const standingsSeasonReady =
     !rankingsLoading &&
     rankingsSeasonSettled &&
-    resolvedTeamCount > 0;
+    resolvedTeamCount > 0 &&
+    (!rankingsAvailable || standingsData.rankingsAvailable);
   const rankingsPanelLoading =
     isRankingsViewActive && !standingsSeasonReady;
   const playoffsPanelLoading =
@@ -1555,16 +1507,17 @@ const Scoreboard = () => {
                   ) : (
                     <>
                     <StandingsRefreshNotice />
+                    <StandingsNetworkNotice
+                      networkIssue={standingsData.recordIntegrity?.networkIssue}
+                      minExpectedGames={
+                        standingsData.recordIntegrity?.minExpectedGames
+                      }
+                    />
                     <TeamRankings
-                      leagueId={leagueId}
-                      seasonGamesCurrent={rankingSnapshots.current}
-                      seasonGamesPrevious={rankingSnapshots.previous}
-                      usesPriorPlayoffs={rankingSnapshots.usesPriorPlayoffs}
-                      rankingsAvailable={rankingSnapshots.rankingsAvailable}
-                      teams={teams}
-                      seasonGames={seasonGames}
-                      liveGames={games}
-                      weeks={weeks}
+                      rankings={standingsData.rankings}
+                      usesPriorPlayoffs={standingsData.usesPriorPlayoffs}
+                      rankingsAvailable={standingsData.rankingsAvailable}
+                      playoffRace={livePlayoffRace}
                       showPlayoffRaceEmoji={isNflLeague && rankingsAvailable}
                     />
                     </>
@@ -1586,7 +1539,14 @@ const Scoreboard = () => {
                   ) : (
                     <>
                     <StandingsRefreshNotice />
+                    <StandingsNetworkNotice
+                      networkIssue={standingsData.recordIntegrity?.networkIssue}
+                      minExpectedGames={
+                        standingsData.recordIntegrity?.minExpectedGames
+                      }
+                    />
                     <PlayoffBracket
+                      bracket={standingsData.playoffBracket}
                       teams={teams}
                       seasonGames={seasonGames}
                       liveGames={games}

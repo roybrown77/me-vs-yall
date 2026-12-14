@@ -1,14 +1,6 @@
-import { useMemo } from "react";
 import PropTypes from "prop-types";
 
-import {
-  attachRankMovement,
-  buildTeamRankings,
-} from "./rankings";
-import {
-  PLAYOFF_RACE_EMOJI,
-  buildPlayoffRaceStatusByTeamId,
-} from "./playoffSeeds";
+import { PLAYOFF_RACE_EMOJI } from "./playoffSeeds";
 
 const movementLabel = (entry) => {
   if (entry.movement === "up") {
@@ -28,30 +20,12 @@ const movementLabel = (entry) => {
 };
 
 const TeamRankings = ({
-  leagueId,
-  seasonGamesCurrent = [],
-  seasonGamesPrevious = [],
-  seasonGames = [],
-  liveGames = [],
-  weeks = [],
-  teams = [],
+  rankings = [],
   usesPriorPlayoffs = false,
   rankingsAvailable = true,
+  playoffRace = { hasResults: false, statusByTeamId: {} },
   showPlayoffRaceEmoji = false,
 }) => {
-  const playoffRace = useMemo(() => {
-    if (!showPlayoffRaceEmoji || !rankingsAvailable) {
-      return { hasResults: false, statusByTeamId: {} };
-    }
-
-    return buildPlayoffRaceStatusByTeamId({
-      teams,
-      seasonGames,
-      liveGames,
-      weeks,
-    });
-  }, [liveGames, rankingsAvailable, seasonGames, showPlayoffRaceEmoji, teams, weeks]);
-
   if (!rankingsAvailable) {
     return (
       <div style={styles.note}>
@@ -60,16 +34,6 @@ const TeamRankings = ({
       </div>
     );
   }
-
-  const currentRankings = buildTeamRankings({
-    games: seasonGamesCurrent,
-    teams,
-  });
-  const previousRankings = buildTeamRankings({
-    games: seasonGamesPrevious,
-    teams,
-  });
-  const rankings = attachRankMovement(currentRankings, previousRankings);
 
   if (rankings.length === 0) {
     return (
@@ -228,15 +192,13 @@ const styles = {
 };
 
 TeamRankings.propTypes = {
-  leagueId: PropTypes.string,
-  seasonGamesCurrent: PropTypes.array,
-  seasonGamesPrevious: PropTypes.array,
-  seasonGames: PropTypes.array,
-  liveGames: PropTypes.array,
-  weeks: PropTypes.array,
-  teams: PropTypes.array,
+  rankings: PropTypes.array,
   usesPriorPlayoffs: PropTypes.bool,
   rankingsAvailable: PropTypes.bool,
+  playoffRace: PropTypes.shape({
+    hasResults: PropTypes.bool,
+    statusByTeamId: PropTypes.object,
+  }),
   showPlayoffRaceEmoji: PropTypes.bool,
 };
 

@@ -754,6 +754,33 @@ router.get('/teams', function (req, res) {
   res.status(200).send(req.query?.leagueId ? teams[req.query.leagueId.toString().toLowerCase()] : allTeams);
 });
 
+router.get('/standings', async function (req, res) {
+  const leagueId = get(req, 'query.leagueId');
+  const year = get(req, 'query.year');
+  const weekId = get(req, 'query.weekId');
+  const endDateTime = get(req, 'query.endDateTime');
+
+  if (!leagueId || !year || !weekId || !endDateTime) {
+    return res
+      .status(400)
+      .send('leagueId, year, weekId, and endDateTime are required');
+  }
+
+  try {
+    const { buildStandingsPayload } = require('./standings/standingsService');
+    const payload = await buildStandingsPayload({
+      leagueId,
+      year,
+      weekId,
+      endDateTime,
+    });
+    res.status(200).send(payload);
+  } catch (error) {
+    console.log('Get standings error: ', error);
+    return res.status(500).send('There was a problem fetching standings');
+  }
+});
+
 router.get('/home-recent-scores', async function (req, res) {
   const leagueId = get(req, 'query.leagueId');
   const year = get(req, 'query.year');

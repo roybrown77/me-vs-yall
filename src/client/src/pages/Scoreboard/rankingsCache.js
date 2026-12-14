@@ -208,11 +208,7 @@ export const applyRankingsCachePayload = (payload, applyState) => {
     return false;
   }
 
-  applyState({
-    seasonGames: payload.seasonGames || [],
-    priorYearWeeks: payload.priorYearWeeks || [],
-    priorYearGames: payload.priorYearGames || [],
-  });
+  applyState(payload);
 
   return true;
 };

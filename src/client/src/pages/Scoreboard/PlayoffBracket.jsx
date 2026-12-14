@@ -86,21 +86,25 @@ TeamRow.propTypes = {
 };
 
 const PlayoffBracket = ({
+  bracket: bracketFromServer = null,
   teams = [],
   seasonGames = [],
   liveGames = [],
   weeks = [],
 }) => {
-  const bracket = useMemo(
-    () =>
-      buildPlayoffBracket({
-        teams,
-        seasonGames,
-        liveGames,
-        weeks,
-      }),
-    [liveGames, seasonGames, teams, weeks]
-  );
+  const bracket = useMemo(() => {
+    const hasLiveGames = liveGames?.some((game) => game?._id);
+    if (!hasLiveGames && bracketFromServer?.conferences?.length) {
+      return bracketFromServer;
+    }
+
+    return buildPlayoffBracket({
+      teams,
+      seasonGames,
+      liveGames,
+      weeks,
+    });
+  }, [bracketFromServer, liveGames, seasonGames, teams, weeks]);
 
   return (
     <div className="playoff-bracket">
@@ -115,13 +119,13 @@ const PlayoffBracket = ({
             <h2 className="playoff-conference-title">{conference.conference}</h2>
             {conference.bye ? (
               <>
-                <div className="playoff-round-label">Bye</div>
+                <div className="playoff-round-label">Bye 😘</div>
                 <div className="playoff-bye">
                   <TeamRow team={conference.bye} />
                 </div>
               </>
             ) : null}
-            <div className="playoff-round-label">Wild Card</div>
+            <div className="playoff-round-label">Wild Card ♦️♠️♥️♣️</div>
             {conference.wildCard.map((game) => (
               <MatchRow
                 higher={game.higher}
@@ -129,7 +133,7 @@ const PlayoffBracket = ({
                 lower={game.lower}
               />
             ))}
-            <div className="playoff-round-label">In the hunt</div>
+            <div className="playoff-round-label">In the hunt 🦌</div>
             {conference.inTheHunt?.length ? (
               <div className="playoff-race-list">
                 {conference.inTheHunt.map((team) => (
@@ -139,7 +143,7 @@ const PlayoffBracket = ({
             ) : (
               <p className="playoff-race-empty">Nobody on the bubble right now.</p>
             )}
-            <div className="playoff-round-label">Gone fishing</div>
+            <div className="playoff-round-label">Gone fishing 🎣</div>
             {conference.goneFishing?.length ? (
               <div className="playoff-race-list playoff-race-list--fishing">
                 {conference.goneFishing.map((team) => (
@@ -157,6 +161,10 @@ const PlayoffBracket = ({
 };
 
 PlayoffBracket.propTypes = {
+  bracket: PropTypes.shape({
+    hasResults: PropTypes.bool,
+    conferences: PropTypes.array,
+  }),
   teams: PropTypes.array,
   seasonGames: PropTypes.array,
   liveGames: PropTypes.array,
