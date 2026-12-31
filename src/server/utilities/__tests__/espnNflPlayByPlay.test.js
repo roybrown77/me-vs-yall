@@ -92,11 +92,17 @@ test('mergePlayHistoryFromEspnPlays accumulates eligible plays without duplicate
 
 test('mergePlayHistoryFromEspnPlays only processes and stores the most recent plays from the feed', () => {
   const plays = [];
-  for (let index = 0; index < 30; index += 1) {
+  const feedPlayCount = ESPN_PBP_PLAY_HISTORY_LIMIT + 20;
+
+  for (let index = 0; index < feedPlayCount; index += 1) {
     plays.push({
       text: `Play number ${index} completes.`,
       period: { number: 4 },
-      clock: { displayValue: `${String(14 - Math.floor(index / 10)).padStart(2, '0')}:${String(59 - (index % 60)).padStart(2, '0')}` },
+      clock: {
+        displayValue: `${String(14 - Math.floor(index / 10)).padStart(2, '0')}:${String(
+          59 - (index % 60)
+        ).padStart(2, '0')}`,
+      },
     });
   }
 
@@ -107,14 +113,24 @@ test('mergePlayHistoryFromEspnPlays only processes and stores the most recent pl
     getPlayHistory,
   });
 
-  assert.equal(ESPN_PBP_PLAY_HISTORY_LIMIT, 100);
-  assert.equal(playHistory.length, 100);
+  const lastPlayIndex = feedPlayCount - 1;
+  const droppedPlayIndex = feedPlayCount - ESPN_PBP_PLAY_HISTORY_LIMIT - 1;
+
+  assert.equal(playHistory.length, ESPN_PBP_PLAY_HISTORY_LIMIT);
   assert.equal(
-    playHistory.some((entry) => entry.lastPlay === 'Play number 29 completes.'),
+    playHistory.some(
+      (entry) => entry.lastPlay === `Play number ${lastPlayIndex} completes.`
+    ),
     true
   );
   assert.equal(
     playHistory.some((entry) => entry.lastPlay === 'Play number 0 completes.'),
+    false
+  );
+  assert.equal(
+    playHistory.some(
+      (entry) => entry.lastPlay === `Play number ${droppedPlayIndex} completes.`
+    ),
     false
   );
 });
