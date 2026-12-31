@@ -58,11 +58,6 @@ const TeamRankings = ({
       {showPlayoffRaceEmoji && playoffRace.hasResults ? (
         <ul style={styles.playoffRaceKey} aria-label="Playoff race emoji key">
           <li style={styles.playoffRaceKeyItem}>
-            <span title="Projected top seven in the conference">
-              {PLAYOFF_RACE_EMOJI.playoffs} In the playoffs
-            </span>
-          </li>
-          <li style={styles.playoffRaceKeyItem}>
             <span title="Still within reach of the 7 seed">
               {PLAYOFF_RACE_EMOJI.hunt} In the hunt
             </span>
