@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import PropTypes from "prop-types";
 
 import { buildPlayoffBracket } from "./playoffSeeds";
+import PlayoffPictureBracket from "./PlayoffPictureBracket";
 import "./playoff-bracket.css";
 
 const teamShape = {
@@ -113,6 +114,7 @@ const PlayoffBracket = ({
         progress counts once a team leads, and the record updates as the score
         changes. The 1 seed has a bye. Wild Card is 2 vs 7, 3 vs 6, and 4 vs 5.
       </p>
+      <PlayoffPictureBracket bracket={bracket} />
       <div className="playoff-conferences">
         {bracket.conferences.map((conference) => (
           <section key={conference.conference}>

@@ -392,6 +392,12 @@ const buildRecords = (teams, games) => {
   return [...records.values()];
 };
 
+/** Wild Card column order for the picture bracket (4v5 on top through 2v7). */
+export const sortWildCardForPlayoffPicture = (wildCard = []) =>
+  [...wildCard].sort(
+    (a, b) => (b.higher?.seed ?? 0) - (a.higher?.seed ?? 0)
+  );
+
 export const buildPlayoffBracket = ({
   teams = [],
   seasonGames = [],

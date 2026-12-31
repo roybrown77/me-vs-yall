@@ -5,6 +5,7 @@ import {
   PLAYOFF_RACE_STATUS,
   buildPlayoffRaceStatusByTeamId,
   gamesBackFromSeventh,
+  sortWildCardForPlayoffPicture,
   splitConferencePlayoffRace,
 } from "../playoffSeeds.js";
 
@@ -79,4 +80,16 @@ test("buildPlayoffRaceStatusByTeamId labels playoff, hunt, and fishing teams", (
   assert.equal(hasResults, false);
   assert.equal(Object.keys(statusByTeamId).length, 0);
   assert.equal(PLAYOFF_RACE_STATUS.PLAYOFFS, "playoffs");
+});
+
+test("sortWildCardForPlayoffPicture stacks 4v5 above 2v7", () => {
+  const wildCard = [
+    { higher: { seed: 2 }, lower: { seed: 7 } },
+    { higher: { seed: 3 }, lower: { seed: 6 } },
+    { higher: { seed: 4 }, lower: { seed: 5 } },
+  ];
+
+  const ordered = sortWildCardForPlayoffPicture(wildCard);
+  assert.equal(ordered[0].higher.seed, 4);
+  assert.equal(ordered[2].higher.seed, 2);
 });
